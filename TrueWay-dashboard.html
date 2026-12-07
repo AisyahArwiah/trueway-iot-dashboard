@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TrueWay | UMT IoT Environmental Monitor</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen font-sans antialiased">
+
+  <div class="max-w-7xl mx-auto px-4 py-6 space-y-6">
+
+    <!-- 1. HEADER & DEVICE STATUS BAR -->
+    <header class="bg-slate-900 border border-slate-800 rounded-xl p-5 flex flex-col md:flex-row md:items-center md:justify-between gap-4 shadow-lg">
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="px-2.5 py-0.5 text-xs font-mono font-bold bg-cyan-500/10 text-cyan-400 border border-cyan-500/30 rounded">GROUP: TRUEWAY</span>
+          <span class="text-xs font-mono text-slate-400">CSM3313 IoT COMPUTING</span>
+        </div>
+        <h1 class="text-2xl md:text-3xl font-bold text-white mt-1 tracking-tight">Campus Environmental Monitoring Station</h1>
+        <p class="text-sm text-slate-400">Universiti Malaysia Terengganu • Autonomous 7-Day Field Deployment</p>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-4 bg-slate-950/60 border border-slate-800 rounded-lg p-3.5">
+        <div>
+          <div class="text-[11px] font-mono uppercase tracking-wider text-slate-400">Station Status</div>
+          <div id="statusBadge" class="mt-1 inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-mono font-bold bg-slate-800 text-slate-300">
+            <span id="statusDot" class="w-2 h-2 rounded-full bg-slate-400"></span>
+            <span id="statusText">CONNECTING...</span>
+          </div>
+        </div>
+        <div class="border-l border-slate-800 pl-4">
+          <div class="text-[11px] font-mono uppercase tracking-wider text-slate-400">Last Cloud Update</div>
+          <div id="lastTimestamp" class="text-sm font-mono font-semibold text-slate-200 mt-1">--</div>
+          <div id="dataFreshness" class="text-xs font-mono text-cyan-400">Waiting for feed...</div>
+        </div>
+      </div>
+    </header>
+
+    <!-- 2. PRIMARY READINGS: DIY WIND VANE + 3 OFF-THE-SHELF PARAMETERS -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+      <!-- DIY Wind Direction Sensor Card (5 cols) -->
+      <div class="lg:col-span-5 bg-slate-900 border border-slate-800 rounded-xl p-6 flex flex-col justify-between shadow-lg">
+        <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+          <div>
+            <h2 class="text-sm font-mono font-bold uppercase tracking-wider text-cyan-400">DIY Wind Vane Sensor</h2>
+            <p class="text-xs text-slate-400">Optical 4-IR Cross Array (0°–360°)</p>
+          </div>
+          <span class="text-xs font-mono px-2 py-1 rounded bg-slate-800 text-slate-300">FIELD 1</span>
+        </div>
+
+        <!-- SVG Compass -->
+        <div class="my-6 flex items-center justify-center">
+          <div class="relative w-52 h-52">
+            <svg class="w-full h-full" viewBox="0 0 200 200">
+              <circle cx="100" cy="100" r="92" fill="none" stroke="#1e293b" stroke-width="3" />
+              <circle cx="100" cy="100" r="72" fill="none" stroke="#334155" stroke-width="1" stroke-dasharray="4 4" />
+              <!-- Cardinal Labels -->
+              <text x="100" y="22" text-anchor="middle" fill="#38bdf8" font-size="14" font-weight="bold" font-family="monospace">N</text>
+              <text x="180" y="105" text-anchor="middle" fill="#94a3b8" font-size="14" font-weight="bold" font-family="monospace">E</text>
+              <text x="100" y="188" text-anchor="middle" fill="#94a3b8" font-size="14" font-weight="bold" font-family="monospace">S</text>
+              <text x="20" y="105" text-anchor="middle" fill="#94a3b8" font-size="14" font-weight="bold" font-family="monospace">W</text>
+              <!-- Intercardinal Ticks -->
+              <text x="155" y="48" text-anchor="middle" fill="#64748b" font-size="10" font-family="monospace">NE</text>
+              <text x="155" y="160" text-anchor="middle" fill="#64748b" font-size="10" font-family="monospace">SE</text>
+              <text x="45" y="160" text-anchor="middle" fill="#64748b" font-size="10" font-family="monospace">SW</text>
+              <text x="45" y="48" text-anchor="middle" fill="#64748b" font-size="10" font-family="monospace">NW</text>
+              <!-- Rotating Arrow -->
+              <g id="compassNeedle" transform="rotate(0 100 100)" style="transition: transform 0.8s cubic-bezier(0.4, 0, 0.2, 1);">
+                <line x1="100" y1="135" x2="100" y2="38" stroke="#22d3ee" stroke-width="4" stroke-linecap="round" />
+                <polygon points="100,26 92,46 108,46" fill="#22d3ee" />
+                <circle cx="100" cy="100" r="6" fill="#0f172a" stroke="#22d3ee" stroke-width="3" />
+              </g>
+            </svg>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3 border-t border-slate-800 pt-4 text-center">
+          <div class="bg-slate-950/70 rounded-lg p-3 border border-slate-800">
+            <div class="text-xs font-mono text-slate-400">DEGREES</div>
+            <div id="windDegVal" class="text-2xl font-mono font-bold text-cyan-400 mt-0.5">--°</div>
+          </div>
+          <div class="bg-slate-950/70 rounded-lg p-3 border border-slate-800">
+            <div class="text-xs font-mono text-slate-400">DIRECTION</div>
+            <div id="windCardVal" class="text-2xl font-mono font-bold text-white mt-0.5">--</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Off-the-Shelf Environmental Sensors (7 cols) -->
+      <div class="lg:col-span-7 flex flex-col justify-between gap-6">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+
+          <!-- Parameter 1: Air Pressure -->
+          <div class="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-lg flex flex-col justify-between">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-mono uppercase text-slate-400">Air Pressure</span>
+              <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-indigo-500/10 text-indigo-400 border border-indigo-500/30">BMP280</span>
+            </div>
+            <div class="my-4">
+              <span id="pressureVal" class="text-3xl font-mono font-bold text-indigo-400">--</span>
+              <span class="text-sm font-mono text-slate-400 ml-1">hPa</span>
+            </div>
+            <div class="text-xs text-slate-500 font-mono border-t border-slate-800 pt-2">Sea-level barometric</div>
+          </div>
+
+          <!-- Parameter 2: Temperature -->
+          <div class="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-lg flex flex-col justify-between">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-mono uppercase text-slate-400">Temperature</span>
+              <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-400 border border-amber-500/30">BMP280/DHT</span>
+            </div>
+            <div class="my-4">
+              <span id="tempVal" class="text-3xl font-mono font-bold text-amber-400">--</span>
+              <span class="text-sm font-mono text-slate-400 ml-1">°C</span>
+            </div>
+            <div class="text-xs text-slate-500 font-mono border-t border-slate-800 pt-2">Ambient air temp</div>
+          </div>
+
+          <!-- Parameter 3: Humidity -->
+          <div class="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-lg flex flex-col justify-between">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-mono uppercase text-slate-400">Humidity</span>
+              <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">DHT22</span>
+            </div>
+            <div class="my-4">
+              <span id="humidityVal" class="text-3xl font-mono font-bold text-emerald-400">--</span>
+              <span class="text-sm font-mono text-slate-400 ml-1">%</span>
+            </div>
+            <div class="w-full bg-slate-800 h-1.5 rounded-full overflow-hidden mt-1">
+              <div id="humidityBar" class="bg-emerald-400 h-full transition-all duration-500" style="width: 0%"></div>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- Wind Direction Historical Chart inside Right Column -->
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-lg flex-1 flex flex-col justify-between">
+          <div class="flex items-center justify-between mb-3">
+            <div>
+              <h3 class="text-sm font-mono font-bold uppercase text-slate-200">Wind Direction Trend (Degrees)</h3>
+              <p class="text-xs text-slate-400">Dominant direction logged at 10-minute intervals</p>
+            </div>
+          </div>
+          <div class="h-48 w-full">
+            <canvas id="windChart"></canvas>
+          </div>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- 3. HISTORICAL ENVIRONMENTAL CHARTS & CSV EXPORT -->
+    <section class="bg-slate-900 border border-slate-800 rounded-xl p-6 shadow-lg space-y-5">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-slate-800 pb-4">
+        <div>
+          <h2 class="text-base font-mono font-bold uppercase tracking-wider text-white">Historical Environmental Logs</h2>
+          <p class="text-xs text-slate-400">Retrieved from ThingSpeak Cloud Storage (Last 30 Entries)</p>
+        </div>
+        <button id="exportCsvBtn" class="px-4 py-2 bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-mono font-bold text-xs uppercase rounded-lg transition cursor-pointer">
+          Export 7-Day CSV Log
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div class="bg-slate-950/60 border border-slate-800 rounded-lg p-4">
+          <h4 class="text-xs font-mono uppercase text-indigo-400 mb-2">Air Pressure (hPa)</h4>
+          <div class="h-48"><canvas id="pressureChart"></canvas></div>
+        </div>
+        <div class="bg-slate-950/60 border border-slate-800 rounded-lg p-4">
+          <h4 class="text-xs font-mono uppercase text-amber-400 mb-2">Temperature (°C)</h4>
+          <div class="h-48"><canvas id="tempChart"></canvas></div>
+        </div>
+        <div class="bg-slate-950/60 border border-slate-800 rounded-lg p-4">
+          <h4 class="text-xs font-mono uppercase text-emerald-400 mb-2">Relative Humidity (%)</h4>
+          <div class="h-48"><canvas id="humidityChart"></canvas></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. FOOTER: TEAM & DEPLOYMENT INFO -->
+    <footer class="bg-slate-900 border border-slate-800 rounded-xl p-5 text-xs font-mono text-slate-400 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+      <div>
+        <span class="text-slate-200 font-bold">Group TrueWay</span> • Fakulti Sains Komputer dan Matematik, UMT
+      </div>
+      <div>
+        Deployment Window: <span class="text-cyan-400">2 Jan 2027 – 9 Jan 2027 (168 Hours)</span>
+      </div>
+    </footer>
+
+  </div>
+
+  <script>
+    // ==========================================
+    // 1. THINGSPEAK CONFIGURATION
+    // ==========================================
+    const TS_CHANNEL_ID = '3612170';
+    const TS_READ_API_KEY = 'ET44ISOHLDJBGO9T';
+    const POLL_INTERVAL_MS = 60000;
+    const MAX_POINTS = 30;
+
+    // ==========================================
+    // 2. CHART.JS INITIALIZATION
+    // ==========================================
+    const labels = [];
+    const windSeries = [];
+    const pressureSeries = [];
+    const tempSeries = [];
+    const humiditySeries = [];
+
+    function buildLineChart(canvasId, label, dataArr, colorHex, yMin = null, yMax = null) {
+      return new Chart(document.getElementById(canvasId), {
+        type: 'line',
+        data: {
+          labels: labels,
+          datasets: [{
+            label: label,
+            data: dataArr,
+            borderColor: colorHex,
+            backgroundColor: colorHex + '1A',
+            borderWidth: 2,
+            pointRadius: 2.5,
+            tension: 0.3,
+            fill: true
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { ticks: { color: '#64748b', font: { family: 'monospace', size: 10 } }, grid: { color: '#1e293b' } },
+            y: {
+              min: yMin,
+              max: yMax,
+              ticks: { color: '#64748b', font: { family: 'monospace', size: 10 } },
+              grid: { color: '#1e293b' }
+            }
+          }
+        }
+      });
+    }
+
+    const windChart = buildLineChart('windChart', 'Wind (°)', windSeries, '#22d3ee', 0, 360);
+    const pressureChart = buildLineChart('pressureChart', 'Pressure (hPa)', pressureSeries, '#818cf8');
+    const tempChart = buildLineChart('tempChart', 'Temp (°C)', tempSeries, '#fbbf24');
+    const humidityChart = buildLineChart('humidityChart', 'Humidity (%)', humiditySeries, '#34d399', 0, 100);
+
+    // ==========================================
+    // 3. HELPER FUNCTIONS (COMPASS & DEVICE HEALTH)
+    // ==========================================
+    function degToCardinal(deg) {
+      const dirs = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
+      return dirs[Math.round(deg / 22.5) % 16] || '--';
+    }
+
+    function updateDeviceHealth(isoTimestamp) {
+      const lastDate = new Date(isoTimestamp);
+      const now = new Date();
+      const diffMins = Math.floor((now - lastDate) / 60000);
+
+      document.getElementById('lastTimestamp').textContent = lastDate.toLocaleString('en-MY', {
+        day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit'
+      });
+
+      const badge = document.getElementById('statusBadge');
+      const dot = document.getElementById('statusDot');
+      const text = document.getElementById('statusText');
+      const freshness = document.getElementById('dataFreshness');
+
+      if (diffMins <= 15) {
+        badge.className = 'mt-1 inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-mono font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30';
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
+        text.textContent = 'ONLINE';
+        freshness.textContent = diffMins <= 1 ? 'Just updated' : `Updated ${diffMins} mins ago`;
+      } else if (diffMins <= 30) {
+        badge.className = 'mt-1 inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-mono font-bold bg-amber-500/15 text-amber-400 border border-amber-500/30';
+        dot.className = 'w-2 h-2 rounded-full bg-amber-400';
+        text.textContent = 'DELAYED';
+        freshness.textContent = `Last packet ${diffMins} mins ago`;
+      } else {
+        badge.className = 'mt-1 inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-mono font-bold bg-rose-500/15 text-rose-400 border border-rose-500/30';
+        dot.className = 'w-2 h-2 rounded-full bg-rose-400';
+        text.textContent = 'OFFLINE';
+        freshness.textContent = `No signal for ${diffMins} mins`;
+      }
+    }
+
+    function renderLatestValues(feed) {
+      const wind = parseFloat(feed.field1 || 0);
+      const press = parseFloat(feed.field2 || 0);
+      const temp = parseFloat(feed.field3 || 0);
+      const hum = parseFloat(feed.field4 || 0);
+
+      document.getElementById('windDegVal').textContent = `${Math.round(wind)}°`;
+      document.getElementById('windCardVal').textContent = degToCardinal(wind);
+      document.getElementById('compassNeedle').setAttribute('transform', `rotate(${wind} 100 100)`);
+
+      document.getElementById('pressureVal').textContent = press.toFixed(1);
+      document.getElementById('tempVal').textContent = temp.toFixed(1);
+      document.getElementById('humidityVal').textContent = hum.toFixed(0);
+      document.getElementById('humidityBar').style.width = `${Math.min(Math.max(hum, 0), 100)}%`;
+
+      if (feed.created_at) updateDeviceHealth(feed.created_at);
+    }
+
+    // ==========================================
+    // 4. FETCH DATA FROM THINGSPEAK
+    // ==========================================
+    async function loadDashboardData() {
+      try {
+        const url = `https://api.thingspeak.com/channels/${TS_CHANNEL_ID}/feeds.json?api_key=${TS_READ_API_KEY}&results=${MAX_POINTS}`;
+        const res = await fetch(url);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+
+        if (!data.feeds || data.feeds.length === 0) return;
+
+        labels.length = 0;
+        windSeries.length = 0;
+        pressureSeries.length = 0;
+        tempSeries.length = 0;
+        humiditySeries.length = 0;
+
+        data.feeds.forEach(feed => {
+          const t = new Date(feed.created_at);
+          const timeLabel = `${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`;
+          labels.push(timeLabel);
+          windSeries.push(parseFloat(feed.field1 || 0));
+          pressureSeries.push(parseFloat(feed.field2 || 0));
+          tempSeries.push(parseFloat(feed.field3 || 0));
+          humiditySeries.push(parseFloat(feed.field4 || 0));
+        });
+
+        const latest = data.feeds[data.feeds.length - 1];
+        renderLatestValues(latest);
+
+        windChart.update();
+        pressureChart.update();
+        tempChart.update();
+        humidityChart.update();
+      } catch (err) {
+        console.error('ThingSpeak Sync Error:', err);
+        document.getElementById('statusText').textContent = 'API ERROR';
+      }
+    }
+
+    // ==========================================
+    // 5. CSV EXPORT (7-DAY DEPLOYMENT LOG)
+    // ==========================================
+    document.getElementById('exportCsvBtn').addEventListener('click', async () => {
+      try {
+        const url = `https://api.thingspeak.com/channels/${TS_CHANNEL_ID}/feeds.json?api_key=${TS_READ_API_KEY}&days=7`;
+        const res = await fetch(url);
+        const data = await res.json();
+        if (!data.feeds || data.feeds.length === 0) return alert('No data found for the last 7 days.');
+
+        const csvRows = ['Timestamp,Wind_Degrees,Wind_Direction,Air_Pressure_hPa,Temperature_C,Humidity_Percent'];
+        data.feeds.forEach(f => {
+          const w = parseFloat(f.field1 || 0);
+          csvRows.push([
+            f.created_at,
+            Math.round(w),
+            degToCardinal(w),
+            parseFloat(f.field2 || 0).toFixed(2),
+            parseFloat(f.field3 || 0).toFixed(2),
+            parseFloat(f.field4 || 0).toFixed(1)
+          ].join(','));
+        });
+
+        const blob = new Blob([csvRows.join('\n')], { type: 'text/csv' });
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = `TrueWay_UMT_IoT_Log_${new Date().toISOString().slice(0, 10)}.csv`;
+        link.click();
+      } catch (e) {
+        alert('Failed to export CSV.');
+      }
+    });
+
+    // Initial load + periodic refresh
+    loadDashboardData();
+    setInterval(loadDashboardData, POLL_INTERVAL_MS);
+  </script>
+</body>
+</html>
